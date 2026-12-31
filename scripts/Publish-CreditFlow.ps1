@@ -1,3 +1,4 @@
+param([switch]$Verify)
 # Run explicitly from the release checkout after GitHub CLI sign-in.
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
@@ -53,3 +54,7 @@ git branch --show-current
 git log -5 --oneline
 git status
 Write-Host "Verified remote SHA $expected. Fresh checkout at $destination"
+if ($Verify) {
+    powershell.exe -NoProfile -File (Join-Path $destination 'scripts\Verify-FreshCheckout.ps1')
+    Assert-CommandSucceeded
+}

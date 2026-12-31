@@ -95,7 +95,7 @@ Choose **one** option. Before publication use the archive. Move the downloaded f
 $name = 'creditflow-enterprise-credit-risk-platform'
 $parent = Join-Path $HOME 'source'
 New-Item -ItemType Directory -Force -Path $parent | Out-Null
-Expand-Archive (Join-Path $HOME 'Downloads\CreditFlow-verified.zip') -DestinationPath $parent
+Expand-Archive (Join-Path $HOME 'Downloads\CreditFlow-release.zip') -DestinationPath $parent
 Set-Location (Join-Path $parent $name)
 git status
 git remote -v
@@ -194,11 +194,19 @@ docker compose -f compose.yaml -f compose.dev.yaml down
 Only run this section when ready to make the source and history public under the specified owner. Confirm the GitHub account before sign-in. No password or token belongs in chat. The helper checks ownership, origin, visibility and write access, avoids force pushes and never converts an existing private repository to public. If lookup or creation fails, inspect the error before retrying.
 
 ~~~powershell
-gh auth login --hostname github.com --git-protocol https --web
+gh auth login --hostname github.com --git-protocol https --web --scopes workflow
 gh auth setup-git
 gh api user --jq .login
 git status --short
-.\scripts\Publish-CreditFlow.ps1
+.\scripts\Publish-CreditFlow.ps1 -Verify
 ~~~
 
-The helper prints the verified remote SHA and a new checkout path. Change to that directory, set $env:COMPOSE_PROJECT_NAME to a unique value such as 'creditflowverify', and repeat section 3. A successful push alone does not establish a successful build.
+With -Verify the helper checks remote main, creates a fresh clone in a temporary directory and invokes scripts/Verify-FreshCheckout.ps1 in a subprocess. It requires the tools in section 1, a running Linux container engine, Python 3.12, free port 8088 and permission to run reviewed scripts. The checks compile both applications, run tests and migrations, start Compose, test Redis and HTTP, exercise all three dashboard roles and run Terraform validation. They create a separate random Compose project. Cleanup removes only that project's containers and test volumes, including its synthetic data. The checkout and screenshots in bench/local remain. Do not reuse the generated environment for real financial information.
+
+If publishing succeeds but verification fails, preserve the console output. Start with a new clone using section 2 and run the following at its root.
+
+~~~powershell
+powershell.exe -NoProfile -File .\scripts\Verify-FreshCheckout.ps1
+~~~
+
+Omit -Verify only to stop after the remote SHA and clone checks. GitHub CLI needs permission to write the workflow file. The publisher deliberately stops before pushing if the account, existing visibility or branch history is unexpected. If a public lookup returns 404, verify the signed-in owner using the command above. Never paste a token into a script or chat.

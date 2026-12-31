@@ -67,13 +67,13 @@ For an all-in-one JVM, install Maven 3.9.9 and JDK 21. Prepare local PostgreSQL 
 Run from the extracted repository root after reviewing the source and history. The release already has an origin configured for priyavelli216. The PowerShell helper checks the active account and repository, creates a public repository if missing, pushes main without force and compares remote and fresh checkout hashes.
 
 ```powershell
-gh auth login --hostname github.com --git-protocol https --web
+gh auth login --hostname github.com --git-protocol https --web --scopes workflow
 gh auth setup-git
 git status
-.\scripts\Publish-CreditFlow.ps1
+.\scripts\Publish-CreditFlow.ps1 -Verify
 ```
 
-For the complete release procedure see the [Windows guide](docs/windows.md). Run verification in the printed fresh checkout. The local implementation was tested with a fresh local clone. Remote publication remains unverified.
+For the complete release procedure see the [Windows guide](docs/windows.md). The -Verify option starts the full Windows checks in a clean clone after a successful push. See BUILD_STATUS.md for independent local validation and the publication status.
 
 ## Repository map
 

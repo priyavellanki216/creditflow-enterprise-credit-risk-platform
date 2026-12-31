@@ -45,3 +45,9 @@ Same combined mode, PostgreSQL, Redis and JVM settings described above. The seco
 | 5,000 | 45.8274 | 156.6945 | 253.9747 | 194.12 | 0 | 95.42 s | 5,000/5,000 | 0.072 |
 
 Each sample had one distinct returned application ID per submission and the matching automatic decision count. Outcomes again split 50% approved, 25% manual review and 25% rejected. The second batch completed HTTP acceptance after 25.76 seconds. Evaluation continued for approximately 69.66 seconds. Recalculated nearest-rank percentiles from both [CSV files](../bench/recheck) matched the stored JSON. These are local simulation results. No cloud performance was measured.
+
+### Reviewer and administrator browser integration
+
+On an isolated installation running the original version 1 policy, set CREDITFLOW_TEST_FIXTURE to compose when running bench/browser.py from the repository root. The test creates a second random account, promotes only that account via the database operator, signs in as reviewer and approves the latest pending loan. It checks that the original manual review remains visible, signs out, promotes that account to administrator and publishes version 2 with minimum income 2,100. This changes the disposable database. Do not enable this option on a persistent installation. For native services the local option uses psql on loopback against database credit with the current PostgreSQL credentials. Without the variable, only the officer workflow runs.
+
+The new worker tests cover an invalid cached policy, a 200 response containing an empty decision object, duplicate delivery and a batch containing both an invalid message and a valid message. SQS and the malformed risk endpoint use test doubles. Live SQS delivery and IAM permissions remain external checks.

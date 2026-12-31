@@ -4,7 +4,9 @@ Enterprise-style Java Spring Boot and AWS credit risk decisioning platform featu
 
 CreditFlow is an independent portfolio simulation. Use synthetic data only. There is no Equifax affiliation, proprietary integration or validated scoring model. Never use it to make real credit decisions.
 
-![Officer overview](docs/overview.png)
+**Start here** · [Windows 10 and PowerShell](docs/windows.md) · [Engineering report](BUILD_STATUS.md) · [Latest benchmark data](bench/recheck)
+
+![Officer overview](docs/recheck/overview.png)
 
 ## Run locally
 
@@ -28,7 +30,7 @@ Open [the dashboard](http://127.0.0.1:8088) or [Swagger UI](http://127.0.0.1:808
 ### Walk through a review
 
 1. Register an officer with a unique synthetic username and a disposable 12–64 character password. Use no actual customer details.
-2. Choose New application. Enter income 5000, monthly debt 950, other obligations 100, principal 24000, term 24 and SALARIED. Submit and refresh until the decision appears. Initial policy v1 sends the 41% DTI case to manual review.
+2. Choose New application. Enter income 5000, monthly debt 950, other obligations 100, principal 24000, term 24 and SALARIED. Submit and watch for the decision. The UI retries up to 15 times at 1.5-second intervals. Use Refresh for a longer wait. Initial policy v1 sends the 41% DTI case to manual review.
 3. Sign out. Register separate local accounts named demo_reviewer and demo_admin. Sign out after each. As the local database operator, first verify you created both accounts and then assign their roles.
 
 ```sh
@@ -38,7 +40,7 @@ docker compose exec postgres psql -U credit -d credit -c "UPDATE users SET role=
 
 4. Sign in again as demo_reviewer. Open Manual review, choose View, choose a reason, and approve or reject. The application shows both decisions. A rejected case can be revised by its officer. Sign in as demo_admin to publish a new policy. In-flight revisions keep their original policy version.
 
-![Decision detail](docs/decision.png)
+![Decision detail](docs/recheck/decision.png)
 
 ## Native alternative
 
@@ -62,13 +64,30 @@ For an all-in-one JVM, install Maven 3.9.9 and JDK 21. Prepare local PostgreSQL 
 
 ## Publish the local repository
 
-Run from the extracted repository root after reviewing the contents. These commands create a public repository on the GitHub account selected by the CLI. Check the account first.
+Run from the extracted repository root after reviewing the source and history. The release already has an origin configured for priyavelli216. The PowerShell helper checks the active account and repository, creates a public repository if missing, pushes main without force and compares remote and fresh checkout hashes.
 
-```sh
-gh auth login
-gh auth status
+```powershell
+gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git
 git status
-gh repo create creditflow-enterprise-credit-risk-platform --public --source=. --remote=origin --push --description "Enterprise-style Java Spring Boot and AWS credit risk decisioning platform featuring microservices, explainable risk rules, secure REST APIs, Angular dashboard, PostgreSQL, automated testing and CI/CD."
+.\scripts\Publish-CreditFlow.ps1
 ```
 
-License: MIT. See [contributing](CONTRIBUTING.md).
+For the complete release procedure see the [Windows guide](docs/windows.md). Run verification in the printed fresh checkout. The local implementation was tested with a fresh local clone. Remote publication remains unverified.
+
+## Repository map
+
+| Path | Purpose |
+|---|---|
+| src/main/java/dev/credit | Spring entry point, access control, API, risk rules, worker and errors |
+| src/main/resources | Configuration and versioned Flyway migration |
+| src/test | JUnit, Mockito, PostgreSQL integration tests |
+| web | Angular UI, workflow tests, Nginx and native development proxy |
+| bench | Smoke and browser checks, datasets, original and repeat benchmark runs |
+| infra | Terraform, provider lockfile and AWS resources |
+| scripts | PowerShell secret generation and GitHub publication |
+| docs | API, architecture, database diagrams, test evidence and operating guides |
+| .github/workflows | Maven, Angular, Terraform and Compose verification |
+| Root | Maven descriptor, Dockerfiles, Compose definitions, secret template, license and build report |
+
+[MIT license](LICENSE) · [Contributing](CONTRIBUTING.md)

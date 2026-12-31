@@ -2,7 +2,7 @@
 
 ### Build
 
-Run `mvn -B verify` with JDK 21, Maven 3.9.9 and Docker available for Testcontainers. The suite creates a PostgreSQL 17.5 container by default. Alternatively point TEST_DB_URL at a **disposable database named tests**, with DB_USER and DB_PASSWORD in the environment. The suite migrates the database, truncates accounts and loans with cascade and removes additional policy versions. Never supply a shared database. Redis port 1 deliberately exercises cache fallback. Review target/surefire-reports and target/site/jacoco/index.html. Run `cd web && npm ci && npm run build` with Node 22.19 or 24.24. Start Compose as described in README and run `python3 bench/smoke.py` to verify the gateway. CI runs these checks and Terraform validation.
+Run `mvn -B verify` with JDK 21, Maven 3.9.9 and Docker available for Testcontainers. The suite creates a PostgreSQL 17.5 container by default. Alternatively point TEST_DB_URL at a **disposable database named tests**, with DB_USER and DB_PASSWORD in the environment. The suite migrates the database, truncates accounts and loans with cascade and removes additional policy versions. Never supply a shared database. Redis port 1 deliberately exercises cache fallback. Review target/surefire-reports and target/site/jacoco/index.html. Run `cd web && npm ci && npm test && npm run build` with Node 22.19 or 24.24. Start Compose as described in README and run `python3 bench/smoke.py` to verify the gateway. CI runs these checks and Terraform validation.
 
 ### Manual security checklist
 
@@ -16,9 +16,11 @@ Run `mvn -B verify` with JDK 21, Maven 3.9.9 and Docker available for Testcontai
 
 ### Benchmark procedure
 
-Use an isolated environment running all mode directly on loopback, without the gateway. Install Python 3.12, psql and redis-cli. Set PGHOST, PGUSER, PGDATABASE and password access for the same database. The local Redis server uses its default port. Run `python3 bench/run.py` from the repository root. This writes fresh measurements over the tracked output files and leaves synthetic data in the database. Use a disposable checkout and database. Run with v1 as the current policy and no competing clients.
+Use an isolated environment running all mode directly on loopback, without the gateway. Install Python 3.12, psql and redis-cli. Set PGHOST, PGUSER, PGDATABASE and password access for the same database. The local Redis server uses its default port. Run `python3 bench/run.py` from the repository root. This writes measurements beneath bench/local by default (override BENCH_OUT to use another directory) and leaves synthetic data in the database. Use a disposable checkout and database. Run with v1 as the current policy and no competing clients.
 
 The driver registers one officer and submits four deterministic profiles round-robin with unique keys and 12 persistent HTTP clients. It measures wall-clock elapsed time per POST through the response body, excluding authentication. Latencies use nearest rank among successful submissions. Throughput measures accepted submissions per second until the final response. Errors count all requests without a returned ID. Polling PostgreSQL once per second checks final statuses. Drain-inclusive time includes that polling delay. The second run follows the first on warm caches. Each JSON file includes Redis server hit/miss deltas and one EXPLAIN ANALYZE primary key lookup. Those are individual samples. CSV records contain index, status, synthetic ID and milliseconds.
+
+### Original measurements at d931eb7
 
 | Requests | p50 ms | p95 ms | p99 ms | Accepted/s | Error rate | Through drain | Redis hits | Lookup ms |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -31,4 +33,15 @@ One local Linux x86_64 sandbox reported AMD EPYC 9V74, 9 visible CPUs and 10,206
 
 ### Browser check
 
-With a disposable default-policy installation and Playwright for Python installed, run `python -m playwright install chromium` and `python bench/browser.py`. This creates one synthetic user and five applications and replaces the two screenshots in docs/. The captured run used a workspace-specific Chromium executable and a local Nginx process.
+With a disposable default-policy installation and Playwright for Python installed, run `python -m playwright install chromium` and `python bench/browser.py`. This creates one synthetic user and five applications and saves two screenshots to bench/local/ by default. The captured run used a workspace-specific Chromium executable and a local Nginx process.
+
+### Repeat measurements at 0e606fa
+
+Same combined mode, PostgreSQL, Redis and JVM settings described above. The second run used a new database and its own cache. Another verification build ran concurrently on the host. The newer JWT check reads the current account for every authenticated request. These single samples cannot isolate the effect of that change from machine load. Redis counts are server-wide deltas on the isolated instance. The initial Redis connection needed a reconnect. Single-row SQL timings exclude planning.
+
+| Requests | p50 ms | p95 ms | p99 ms | Accepted/s | HTTP errors | Through drain | Redis hits | Lookup ms |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 93.0403 | 346.5172 | 637.7506 | 91.75 | 0 | 26.16 s | 999/1,000 | 0.039 |
+| 5,000 | 45.8274 | 156.6945 | 253.9747 | 194.12 | 0 | 95.42 s | 5,000/5,000 | 0.072 |
+
+Each sample had one distinct returned application ID per submission and the matching automatic decision count. Outcomes again split 50% approved, 25% manual review and 25% rejected. The second batch completed HTTP acceptance after 25.76 seconds. Evaluation continued for approximately 69.66 seconds. Recalculated nearest-rank percentiles from both [CSV files](../bench/recheck) matched the stored JSON. These are local simulation results. No cloud performance was measured.

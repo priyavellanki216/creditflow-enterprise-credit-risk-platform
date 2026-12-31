@@ -1,6 +1,6 @@
 # API guide
 
-Use JSON. Swagger UI is at /swagger-ui/index.html and the schema is at /v3/api-docs. Use a bearer header for /api calls. The browser keeps its JWT in memory. Tokens last 30 minutes. Role changes require a new login and old tokens keep their privileges until expiry.
+Use JSON. Swagger UI is at /swagger-ui/index.html and the schema is at /v3/api-docs. Use a bearer header for /api calls. The browser keeps its JWT in memory. Tokens last 30 minutes. Each request checks the signed role against the current account. A role mismatch or deleted account invalidates access. Sign in again after a role change. This check adds a database lookup. There is no logout denylist.
 
 | Method and path | Access and contract |
 |---|---|

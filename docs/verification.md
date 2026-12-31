@@ -1,0 +1,34 @@
+# Verification and reproduction
+
+### Build
+
+Run `mvn -B verify` with JDK 21, Maven 3.9.9 and Docker available for Testcontainers. The suite creates a PostgreSQL 17.5 container by default. Alternatively point TEST_DB_URL at a **disposable database named tests**, with DB_USER and DB_PASSWORD in the environment. The suite migrates the database, truncates accounts and loans with cascade and removes additional policy versions. Never supply a shared database. Redis port 1 deliberately exercises cache fallback. Review target/surefire-reports and target/site/jacoco/index.html. Run `cd web && npm ci && npm run build` with Node 22.19 or 24.24. Start Compose as described in README and run `python3 bench/smoke.py` to verify the gateway. CI runs these checks and Terraform validation.
+
+### Manual security checklist
+
+- Verify that no credentials appear in Git history, server logs, client storage or handled error responses. Invalid validation payloads should only log status and correlation ID.
+- Try registration with an extra role field and signing in with an invalid password. Expect rejection. Attempt malformed, expired and modified bearer tokens.
+- As a second officer, verify another officer's ID returns 404. Try policy changes and review actions without appropriate privileges.
+- Submit simultaneous duplicate keys with the same and changed amounts. Confirm one event and 409 on conflicting payloads.
+- Race manual review against revision. Verify only one action succeeds. Check that SQL metacharacters in filters are literal.
+- Verify /internal paths remain inaccessible through Nginx. Test the login burst limit and 32 KB body limit. Restrict registration before any public deployment.
+- Review dependency advisories, image vulnerabilities, IAM boundaries, TLS and database backups independently. Rotate secrets and invalidate old tokens before sharing a deployment.
+
+### Benchmark procedure
+
+Use an isolated environment running all mode directly on loopback, without the gateway. Install Python 3.12, psql and redis-cli. Set PGHOST, PGUSER, PGDATABASE and password access for the same database. The local Redis server uses its default port. Run `python3 bench/run.py` from the repository root. This writes fresh measurements over the tracked output files and leaves synthetic data in the database. Use a disposable checkout and database. Run with v1 as the current policy and no competing clients.
+
+The driver registers one officer and submits four deterministic profiles round-robin with unique keys and 12 persistent HTTP clients. It measures wall-clock elapsed time per POST through the response body, excluding authentication. Latencies use nearest rank among successful submissions. Throughput measures accepted submissions per second until the final response. Errors count all requests without a returned ID. Polling PostgreSQL once per second checks final statuses. Drain-inclusive time includes that polling delay. The second run follows the first on warm caches. Each JSON file includes Redis server hit/miss deltas and one EXPLAIN ANALYZE primary key lookup. Those are individual samples. CSV records contain index, status, synthetic ID and milliseconds.
+
+| Requests | p50 ms | p95 ms | p99 ms | Accepted/s | Error rate | Through drain | Redis hits | Lookup ms |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 42.013 | 171.9521 | 469.1885 | 189.51 | 0% | 16.93 s | 999/1,000 | 0.059 |
+| 5,000 | 39.6181 | 165.8509 | 326.5116 | 198.49 | 0% | 116.43 s | 5,000/5,000 | 0.088 |
+
+Final counts were 500/250/250 and 2,500/1,250/1,250 for approved, manual review and rejected respectively. Manual review is a completed evaluation awaiting human action. The 5,000 submissions took 25.19 seconds to accept. Async processing continued for approximately 91 more seconds. Worker throughput is a bottleneck.
+
+One local Linux x86_64 sandbox reported AMD EPYC 9V74, 9 visible CPUs and 10,206,448 KiB memory. The JVM used ActiveProcessorCount=3, TieredStopAtLevel=1 and Xmx512m. PostgreSQL 17.12, Redis 8.0.2, Java 21.0.13.1 and the client shared the host with other build work. Runs used the backend at d931eb7, before error handling and formatting changes. Single runs, no confidence intervals. No gateway, TLS, split services, cloud traffic or production data in these measurements.
+
+### Browser check
+
+With a disposable default-policy installation and Playwright for Python installed, run `python -m playwright install chromium` and `python bench/browser.py`. This creates one synthetic user and five applications and replaces the two screenshots in docs/. The captured run used a workspace-specific Chromium executable and a local Nginx process.

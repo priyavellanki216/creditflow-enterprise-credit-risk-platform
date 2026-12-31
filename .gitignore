@@ -9,3 +9,4 @@ dist/
 *.tfvars
 __pycache__/
 global-bundle.pem
+*.plan

@@ -1,35 +1,230 @@
-:root{--ink:#162e45;--teal:#007465;--line:#dde5ee}
-body{background:#f3f6fa;color:var(--ink);font:15px/1.55 system-ui}
-header,nav,.bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-header,nav{padding:0 max(5%,calc(50% - 570px))}
-header{background:#112943;color:white;padding-block:17px}
-header strong{font-size:22px;margin-right:auto;letter-spacing:-.7px}
-b{color:#34c7aa}header span,small,th,mark{font-size:12px;letter-spacing:.5px;font-weight:650}
-nav{background:white;border-bottom:1px solid var(--line);gap:4px}
-button{border:0;border-radius:7px;background:var(--teal);color:white;padding:10px 17px;font-weight:600;margin:3px}
-button:hover{filter:brightness(.9)}button:disabled,.busy{opacity:.55}
-nav button,.link{background:transparent;color:#486278;border-radius:0;border-bottom:3px solid transparent}
-nav button{margin:0;padding:16px}
-nav .active{color:var(--teal);border-color:var(--teal)}
-.link{color:var(--teal);padding:0;white-space:nowrap}
-.light,header button{background:#e8f1f6;color:#193f57}
-main{width:90%;max-width:1140px;margin:40px auto}
-.bar{justify-content:space-between;margin-bottom:18px}
-h1{font-size:34px;font-weight:700;letter-spacing:-1px;margin:6px 0}
-h3{font-size:19px;font-weight:660;margin:0}
-small,p,th{color:#52667a}
-section,form{border-radius:13px;border:1px solid var(--line);background:white;padding:24px;margin-bottom:20px;box-shadow:0 4px 9px #0c335004;overflow-wrap:anywhere}
-.cards,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
-.grid{grid-template-columns:repeat(auto-fit,minmax(245px,1fr))}
-mark{color:#305791;background:#e5edff;padding:5px 9px;border-radius:5px;white-space:nowrap;font-size:11px}
-.APPROVED{color:#006354;background:#d7f5ec}.REJECTED,.FAILED{color:#a6374a;background:#ffe8ec}.MANUAL_REVIEW{color:#8b5404;background:#fff0cd}
-.cards h1{margin:14px 0 0}
-.table>:not(caption)>*>*{padding:14px 10px;border-color:#edf1f6;color:var(--ink);white-space:nowrap}
-.table th{background:#f6f8fb;color:#546a81}
-.login{max-width:460px;margin-top:12vh}.login form{padding:36px}
-label{display:block;font-weight:600;margin-bottom:16px}
-input,select{display:block;padding:11px;border-radius:7px;border:1px solid #bdcbd9;width:100%;margin-top:5px;background:white;color:var(--ink)}
-.bar select{width:auto;margin-left:auto}
-article{border-top:1px solid var(--line);padding-top:18px;margin-top:18px}
-aside{position:fixed;bottom:18px;left:5%;background:#162e45;color:white;padding:15px;border-radius:8px}
-@media(max-width:650px){nav button{padding:10px 5px;font-size:13px}.cards{grid-template-columns:1fr 1fr;gap:6px}section{padding:13px}.cards section{margin:0}main{margin:18px auto}.cards{margin-bottom:12px}}
+:root {
+  --ink: #162e45;
+  --teal: #007465;
+  --line: #dde5ee;
+}
+body {
+  background: #f3f6fa;
+  color: var(--ink);
+  font: 15px/1.55 system-ui;
+}
+header,
+nav,
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+header,
+nav {
+  padding: 0 max(5%, calc(50% - 570px));
+}
+header {
+  background: #112943;
+  color: white;
+  padding-block: 17px;
+}
+header strong {
+  font-size: 22px;
+  margin-right: auto;
+  letter-spacing: -0.7px;
+}
+b {
+  color: #34c7aa;
+}
+header span,
+small,
+th,
+mark {
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  font-weight: 650;
+}
+nav {
+  background: white;
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+}
+button {
+  border: 0;
+  border-radius: 7px;
+  background: var(--teal);
+  color: white;
+  padding: 10px 17px;
+  font-weight: 600;
+  margin: 3px;
+}
+button:hover {
+  filter: brightness(0.9);
+}
+button:disabled,
+.busy {
+  opacity: 0.55;
+}
+nav button,
+.link {
+  background: transparent;
+  color: #486278;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+}
+nav button {
+  margin: 0;
+  padding: 16px;
+}
+nav .active {
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.link {
+  color: var(--teal);
+  padding: 0;
+  white-space: nowrap;
+}
+.light,
+header button {
+  background: #e8f1f6;
+  color: #193f57;
+}
+main {
+  width: 90%;
+  max-width: 1140px;
+  margin: 40px auto;
+}
+.bar {
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+h1 {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  margin: 6px 0;
+}
+h3 {
+  font-size: 19px;
+  font-weight: 660;
+  margin: 0;
+}
+small,
+p,
+th {
+  color: #52667a;
+}
+section,
+form {
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: white;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 9px #0c335004;
+  overflow-wrap: anywhere;
+}
+.cards,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+}
+.grid {
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+}
+mark {
+  color: #305791;
+  background: #e5edff;
+  padding: 5px 9px;
+  border-radius: 5px;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.APPROVED {
+  color: #006354;
+  background: #d7f5ec;
+}
+.REJECTED,
+.FAILED {
+  color: #a6374a;
+  background: #ffe8ec;
+}
+.MANUAL_REVIEW {
+  color: #8b5404;
+  background: #fff0cd;
+}
+.cards h1 {
+  margin: 14px 0 0;
+}
+.table > :not(caption) > * > * {
+  padding: 14px 10px;
+  border-color: #edf1f6;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.table th {
+  background: #f6f8fb;
+  color: #546a81;
+}
+.login {
+  max-width: 460px;
+  margin-top: 12vh;
+}
+.login form {
+  padding: 36px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+input,
+select {
+  display: block;
+  padding: 11px;
+  border-radius: 7px;
+  border: 1px solid #bdcbd9;
+  width: 100%;
+  margin-top: 5px;
+  background: white;
+  color: var(--ink);
+}
+.bar select {
+  width: auto;
+  margin-left: auto;
+}
+article {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin-top: 18px;
+}
+aside {
+  position: fixed;
+  bottom: 18px;
+  left: 5%;
+  background: #162e45;
+  color: white;
+  padding: 15px;
+  border-radius: 8px;
+}
+@media (max-width: 650px) {
+  nav button {
+    padding: 10px 5px;
+    font-size: 13px;
+  }
+  .cards {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  section {
+    padding: 13px;
+  }
+  .cards section {
+    margin: 0;
+  }
+  main {
+    margin: 18px auto;
+  }
+  .cards {
+    margin-bottom: 12px;
+  }
+}

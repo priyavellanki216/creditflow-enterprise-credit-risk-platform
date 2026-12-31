@@ -1,0 +1,23 @@
+{"status":"UP"} port=8080
+{"status":"UP"} port=8081
+{"status":"UP"} port=8082
+{"status":"UP"} port=8083
+1|t
+PONG
+Approved with one decision
+Checking REJECTED
+Checking APPROVED
+Checking MANUAL_REVIEW
+Checking APPROVED
+Checking MANUAL_REVIEW
+Manual approval preserved the original decision
+Admin published policy v2
+keyspace_hits:5
+keyspace_misses:1
+MANUAL_REVIEW|1
+REJECTED|1
+APPROVED|4
+MANUAL|1
+AUTO|6
+1|2000
+2|2100

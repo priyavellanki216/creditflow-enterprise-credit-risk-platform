@@ -51,3 +51,19 @@ Each sample had one distinct returned application ID per submission and the matc
 On an isolated installation running the original version 1 policy, set CREDITFLOW_TEST_FIXTURE to compose when running bench/browser.py from the repository root. The test creates a second random account, promotes only that account via the database operator, signs in as reviewer and approves the latest pending loan. It checks that the original manual review remains visible, signs out, promotes that account to administrator and publishes version 2 with minimum income 2,100. This changes the disposable database. Do not enable this option on a persistent installation. For native services the local option uses psql on loopback against database credit with the current PostgreSQL credentials. Without the variable, only the officer workflow runs.
 
 The new worker tests cover an invalid cached policy, a 200 response containing an empty decision object, duplicate delivery and a batch containing both an invalid message and a valid message. SQS and the malformed risk endpoint use test doubles. Live SQS delivery and IAM permissions remain external checks.
+
+### Latest service and benchmark rerun
+
+The release source at c7fb618 was cloned locally using git clone --no-local. The checkout started on main with no build products. Maven compiled the application using its local dependency cache and ran 20 tests with a new PostgreSQL database. The frontend used npm ci, four workflow tests and a production build. A second dedicated database and Redis instance backed the application run. Four separate Java processes on ports 8080 through 8083 served the API, financial profile validation, risk scoring and decision worker. A native Nginx gateway at 8088 served the Angular bundle. All four health endpoints returned UP. PostgreSQL recorded migration V1 and Redis responded to PING.
+
+One HTTP smoke test and five officer submissions produced six automatic decisions. A second synthetic account approved a pending case and confirmed the original decision remained visible. The account was then reassigned to ADMIN, signed in again and published policy version 2. The database recorded one manual decision and both policy versions. All test services were stopped. See the [integration transcript](release/integration.txt) and [screenshots](release).
+
+The performance run used the working checkout's freshly compiled backend in combined mode with a different database and cache. The gateway was excluded. JVM parameters were the same as in the earlier benchmark. Concurrent startup of four services and browser tests shared CPU and disk, which limits comparisons. See [latest results](../BUILD_STATUS.md) and [raw measurements](../bench/release). Recheck each pair of CSV and JSON files from the root with these commands.
+
+~~~sh
+python bench/check_results.py bench
+python bench/check_results.py bench/recheck
+python bench/check_results.py bench/release
+~~~
+
+The checker recomputes nearest-rank p50, p95 and p99, throughput and HTTP error rate, checks row indices and unique application IDs across both batches, and compares the final counts. Historical files without a decision count are checked against their recorded status totals.

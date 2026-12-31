@@ -4,9 +4,9 @@ Enterprise-style Java Spring Boot and AWS credit risk decisioning platform featu
 
 CreditFlow is an independent portfolio simulation. Use synthetic data only. There is no Equifax affiliation, proprietary integration or validated scoring model. Never use it to make real credit decisions.
 
-**Start here** · [Windows 10 and PowerShell](docs/windows.md) · [Engineering report](BUILD_STATUS.md) · [Latest benchmark data](bench/recheck)
+**Start here** · [Windows 10 and PowerShell](docs/windows.md) · [Engineering report](BUILD_STATUS.md) · [Latest benchmark data](bench/release)
 
-![Officer overview](docs/recheck/overview.png)
+![Officer overview](docs/release/overview.png)
 
 ## Run locally
 
@@ -40,7 +40,11 @@ docker compose exec postgres psql -U credit -d credit -c "UPDATE users SET role=
 
 4. Sign in again as demo_reviewer. Open Manual review, choose View, choose a reason, and approve or reject. The application shows both decisions. A rejected case can be revised by its officer. Sign in as demo_admin to publish a new policy. In-flight revisions keep their original policy version.
 
-![Decision detail](docs/recheck/decision.png)
+![Decision detail](docs/release/decision.png)
+
+### Browser verification
+
+The live browser check creates an officer, submits five synthetic cases and verifies all three automated outcomes. On a disposable stack it can also verify a [reviewer approval with preserved history](docs/release/review.png) and [administrator policy publication](docs/release/policy.png). The [verification guide](docs/verification.md) explains how to reproduce both modes.
 
 ## Native alternative
 

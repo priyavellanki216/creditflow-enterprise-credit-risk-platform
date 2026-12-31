@@ -1,0 +1,4 @@
+Parsed New-LocalEnvironment.ps1
+Parsed Publish-CreditFlow.ps1
+Parsed Verify-FreshCheckout.ps1
+Preserved environment and rejected non-fresh checkout.

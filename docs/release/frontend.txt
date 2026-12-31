@@ -1,0 +1,15 @@
+added 470 packages in 27s
+✔ only a new submission carries its retry key (1.086262ms)
+✔ login omits bearer credentials and authenticated calls send them (0.159831ms)
+✔ manual review filter does not leak into other views (0.200093ms)
+✔ background refresh stops after navigation, a final state or the retry limit (0.404852ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 169.395392
+✔ Building...
+Application bundle generation complete. [20.589 seconds]

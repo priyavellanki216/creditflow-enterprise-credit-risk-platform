@@ -8,3 +8,4 @@ dist/
 .terraform/
 *.tfvars
 __pycache__/
+global-bundle.pem

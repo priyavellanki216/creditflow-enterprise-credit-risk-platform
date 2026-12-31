@@ -89,7 +89,7 @@ docker info --format '{{.OSType}}'
 
 ## 2. Get the source
 
-Choose **one** option. Before publication use the archive. Move the downloaded file into Downloads with its original filename. Extract to a new directory. The ZIP contains a Git repository including the hidden .git directory.
+Choose **one** option. For the offline option use the archive. Move the downloaded file into Downloads with its original filename. Extract to a new directory. The ZIP contains a Git repository including the hidden .git directory.
 
 ~~~powershell
 $name = 'creditflow-enterprise-credit-risk-platform'
@@ -102,11 +102,11 @@ git remote -v
 code.cmd .
 ~~~
 
-After publication, for a separate fresh checkout use the following.
+For a separate fresh checkout use the following.
 
 ~~~powershell
 $dir = Join-Path $HOME ('source\creditflow-' + [guid]::NewGuid().ToString('N'))
-git clone https://github.com/priyavelli216/creditflow-enterprise-credit-risk-platform.git $dir
+git clone https://github.com/priyavellanki216/creditflow-enterprise-credit-risk-platform.git $dir
 if ($LASTEXITCODE -ne 0) { throw 'Clone failed. Check the owner, repository and account access.' }
 Set-Location $dir
 git remote -v

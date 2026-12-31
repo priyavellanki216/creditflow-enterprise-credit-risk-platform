@@ -68,7 +68,7 @@ For an all-in-one JVM, install Maven 3.9.9 and JDK 21. Prepare local PostgreSQL 
 
 ## Publish the local repository
 
-Run from the extracted repository root after reviewing the source and history. The release already has an origin configured for priyavelli216. The PowerShell helper checks the active account and repository, creates a public repository if missing, pushes main without force and compares remote and fresh checkout hashes.
+Run from the extracted repository root after reviewing the source and history. The release already has an origin configured for priyavellanki216. The PowerShell helper checks the active account and repository, creates a public repository if missing, pushes main without force and compares remote and fresh checkout hashes.
 
 ```powershell
 gh auth login --hostname github.com --git-protocol https --web --scopes workflow

@@ -2,7 +2,7 @@ param([switch]$Verify)
 # Run explicitly from the release checkout after GitHub CLI sign-in.
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
-$owner = 'priyavelli216'
+$owner = 'priyavellanki216'
 $name = 'creditflow-enterprise-credit-risk-platform'
 $repo = "$owner/$name"
 $url = "https://github.com/$repo.git"

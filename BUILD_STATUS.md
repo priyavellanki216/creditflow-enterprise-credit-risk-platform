@@ -1,12 +1,12 @@
 # CreditFlow engineering report
 
-**Local source verified. GitHub publication and fresh remote verification remain blocked.** No AWS deployment was attempted.
+**Local verification passed.** No AWS deployment was attempted.
 
 ## Release and publication
 
 The input archive matched all 53 tracked files at 91afaad, with nine commits. All original commits, benchmark CSV and JSON files, test summaries, coverage and screenshots remain available. See [original status](docs/original/BUILD_STATUS.md). The latest release hash is available from git rev-parse HEAD in the extracted repository.
 
-Configured origin is https://github.com/priyavelli216/creditflow-enterprise-credit-risk-platform.git. Public GitHub API requests for both the owner and repository returned HTTP 404. Those responses do not establish whether an inaccessible repository exists. A later GitHub CLI sign-in succeeded under a different account. The authenticated lookup did not find the project. The release is awaiting confirmation of the intended owner before publication. No repository creation, write access, visibility change, push, remote SHA or GitHub clone has been verified. The [Windows guide](docs/windows.md) includes a guarded PowerShell publisher that checks the owner and existing repositories, verifies remote main and clones it. The publisher was syntax checked only. The -Verify switch launches an isolated verification run in the new clone on a compatible Windows host.
+GitHub confirmed [priyavellanki216/creditflow-enterprise-credit-risk-platform](https://github.com/priyavellanki216/creditflow-enterprise-credit-risk-platform) is public and the authenticated owner has write access. Verify the current branch checks on the [Actions page](https://github.com/priyavellanki216/creditflow-enterprise-credit-risk-platform/actions). The [Windows guide](docs/windows.md) includes a guarded PowerShell publisher that checks the owner and existing repositories, verifies remote main and clones it. The publisher was syntax checked only. The -Verify switch launches an isolated verification run in the new clone on a compatible Windows host.
 
 ## Changes
 
@@ -28,7 +28,7 @@ Configured origin is https://github.com/priyavelli216/creditflow-enterprise-cred
 | Integration | Flyway V1 on fresh PostgreSQL. Health UP. Nginx API smoke produced one approval. Chromium registration and five applications produced two approvals, two reviews and one rejection. Isolated Redis reported five hits and one miss. See the live integration log for subsequent review and policy actions |
 | Docker | Compose configuration checks passed for base and development overlay. Docker build and startup failed at daemon access. No containers started |
 | Terraform | Formatting and provider initialization passed. AWS provider startup failed during validate because the Unix socket operation was denied. No plan or apply |
-| CI and AWS | Workflow committed, GitHub Actions unexecuted. Live SQS, S3, ECS, RDS, IAM, ALB, CloudWatch and ElastiCache unverified |
+| CI and AWS | See the Actions page for the status of each commit. Live SQS, S3, ECS, RDS, IAM, ALB, CloudWatch and ElastiCache unverified |
 
 [Backend summary](docs/release/backend.txt) · [Coverage](docs/release/jacoco.csv) · [Frontend](docs/release/frontend.txt) · [Integration](docs/release/integration.txt)
 
@@ -49,4 +49,4 @@ Cloud workspace only. Existing tools verified included JDK 21.0.13.1, Maven 3.9.
 
 Workspace-local binaries added and version checked included Docker client and engine 26.1.5, Compose 2.26.1, AWS CLI 2.44.11 and PowerShell 7.4.19. Docker has no accessible host socket, and starting dockerd requires privileges unavailable here. No rootless user ID mapping helper was present. Terraform's pinned AWS provider 5.98.0 initialized from cache but could not bind its local IPC socket. Both require a compatible host.
 
-Recheck publication, the full Docker stack, Testcontainers, Terraform validation and CI before declaring completion. Test the actual AWS queue batch and redrive paths, S3 export, network controls, dependency updates and sustained worker capacity separately. npm reported deprecation warnings for transitive tar and glob dependencies. This project allows open officer registration and uses shared service credentials for local development. It is a synthetic demonstration with illustrative policies only.
+Recheck the full Docker stack, Testcontainers, Terraform validation and CI before declaring completion. Test the actual AWS queue batch and redrive paths, S3 export, network controls, dependency updates and sustained worker capacity separately. npm reported deprecation warnings for transitive tar and glob dependencies. This project allows open officer registration and uses shared service credentials for local development. It is a synthetic demonstration with illustrative policies only.

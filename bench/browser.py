@@ -1,11 +1,12 @@
 """Optional Playwright check. Run against disposable Compose data on policy v1."""
 from pathlib import Path
-import secrets
+import secrets, os
 from playwright.sync_api import sync_playwright
 
-out = Path(__file__).resolve().parents[1] / "docs"
+out = Path(os.environ.get("SCREENSHOT_DIR", Path(__file__).parent / "local"))
+out.mkdir(exist_ok=True,parents=True)
 with sync_playwright() as driver:
-    browser = driver.chromium.launch()
+    browser = driver.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),args=os.getenv("CHROMIUM_ARGS","").split())
     page = browser.new_page(viewport={"width": 1340, "height": 940})
     page.goto("http://127.0.0.1:8088")
     page.locator("input").first.fill("demo_" + secrets.token_hex(4))
@@ -23,11 +24,8 @@ with sync_playwright() as driver:
             page.locator("input").nth(i).fill(str(number))
         click("Submit for evaluation")
         page.get_by_text("Activity").wait_for()
-        for _ in range(30):
-            page.wait_for_timeout(1000)
-            if page.locator("article").count():
-                break
-            click("Refresh")
+        page.locator("article").first.wait_for(timeout=30000)
+        print("Checking",expected,flush=True)
         assert expected in page.locator("article").first.inner_text()
     page.screenshot(path=str(out / "decision.png"), full_page=True)
     click("Overview")

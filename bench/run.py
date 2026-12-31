@@ -3,7 +3,7 @@ import csv, http.client, json, math, os, platform, secrets, subprocess, threadin
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-out = Path(__file__).parent
+out = Path(os.environ.get("BENCH_OUT", Path(__file__).parent / "local"))
 local = threading.local()
 token = ''
 def post(path, data, key=''):
@@ -38,6 +38,7 @@ def stats():
     return [int(x.split(':')[1]) for x in s.splitlines() if x.startswith(('keyspace_hits:', 'keyspace_misses:'))]
 
 if __name__=='__main__':
+    out.mkdir(parents=True,exist_ok=True)
     (out/'samples.json').write_text(json.dumps([sample(i) for i in range(4)],indent=2))
     c=dict(username='bench_'+secrets.token_hex(6),password=secrets.token_hex(18))
     assert post('/auth/register',c)[0]==200
@@ -49,7 +50,7 @@ if __name__=='__main__':
         with ThreadPoolExecutor(12) as pool: rows=list(pool.map(submit,range(n)))
         elapsed=time.perf_counter()-start
         with (out/f'{n}.csv').open('w') as f:
-            w=csv.writer(f);w.writerow(['index','http','loan','milliseconds']);w.writerows(rows)
+            w=csv.writer(f,lineterminator='\n');w.writerow(['index','http','loan','milliseconds']);w.writerows(rows)
         times=sorted(r[3] for r in rows if r[2])
         if not times: raise RuntimeError(rows[0])
         while time.perf_counter()-start<900:
@@ -58,12 +59,13 @@ if __name__=='__main__':
             time.sleep(1)
         total=time.perf_counter()-start
         x,y=stats()
+        decisions=int(sql(f"select count(*) from decisions d join events e on d.event=e.id join loans l on l.id=e.loan where l.request_key like '{prefix}%' and d.kind='AUTO'"))
         plan=sql(f"explain (analyze,buffers) select * from loans where id='{next(r[2] for r in rows if r[2])}'")
-        report=dict(n=n,threads=12,platform=platform.platform(),visible_cpus=os.cpu_count(),
+        report=dict(n=n,automatic_decisions=decisions,threads=12,platform=platform.platform(),visible_cpus=os.cpu_count(),
             seconds=elapsed,accepted_per_second=len(times)/elapsed,error_rate=1-len(times)/n,
             drain_inclusive_seconds=total,states=states,cache_hits=x-a,cache_misses=y-b,
             cache_hit_ratio=(x-a)/max(1,x+y-a-b),lookup=plan,
             ms={str(q):times[math.ceil(q*len(times)/100)-1] for q in (50,95,99)})
         (out/f'{n}.json').write_text(json.dumps(report,indent=2))
         print(report,flush=True)
-        assert len(times)==n and 'QUEUED' not in states and 'FAILED' not in states
+        assert decisions==n and len({r[2] for r in rows})==n and len(times)==n and 'QUEUED' not in states and 'FAILED' not in states

@@ -1,11 +1,13 @@
 package dev.credit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -15,6 +17,8 @@ import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.*;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
+import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.sqs.model.*;
 
 @SpringBootTest(
     properties = {"mode=api", "spring.data.redis.port=1", "logging.level.dev.credit=WARN"})
@@ -295,5 +299,92 @@ class FlowTest {
         .andExpect(status().isBadRequest());
     assertEquals(1, db.queryForObject("select count(*) from policies", Integer.class));
     assertEquals(0, db.queryForObject("select count(*) from loans", Integer.class));
+  }
+
+  Worker isolatedWorker() {
+    Worker copy =
+        new Worker(db, tx, worker.http, worker.rules, worker.redis, json, worker.validator);
+    copy.mode = "decision";
+    copy.url = "";
+    copy.risk = "";
+    return copy;
+  }
+
+  @Test
+  void badDeliveryIsNotAcknowledgedAndDoesNotBlockNextMessage() throws Exception {
+    create();
+    Worker copy = isolatedWorker();
+    copy.sqs = mock(SqsClient.class);
+    copy.url = "https://example.invalid/work";
+    String id = db.queryForObject("select id::text from events", String.class);
+    var poison = Message.builder().body("not-a-uuid").receiptHandle("bad").build();
+    var good = Message.builder().body(id).receiptHandle("good").build();
+    when(copy.sqs.receiveMessage(
+            org.mockito.ArgumentMatchers.<Consumer<ReceiveMessageRequest.Builder>>any()))
+        .thenReturn(ReceiveMessageResponse.builder().messages(poison, good).build());
+    var acknowledgments = new ArrayList<String>();
+    when(copy.sqs.deleteMessage(
+            org.mockito.ArgumentMatchers.<Consumer<DeleteMessageRequest.Builder>>any()))
+        .thenAnswer(
+            call -> {
+              Consumer<DeleteMessageRequest.Builder> configure = call.getArgument(0);
+              var builder = DeleteMessageRequest.builder();
+              configure.accept(builder);
+              acknowledgments.add(builder.build().receiptHandle());
+              return DeleteMessageResponse.builder().build();
+            });
+    copy.poll();
+    assertEquals(List.of("good"), acknowledgments);
+    assertEquals("DONE", db.queryForObject("select state from events", String.class));
+    assertEquals(1, db.queryForObject("select count(*) from decisions", Integer.class));
+  }
+
+  @Test
+  void malformedRiskReplyRetriesBeforeWritingAnyDecision() throws Exception {
+    create();
+    var server =
+        com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/internal/risk",
+        exchange -> {
+          try (exchange) {
+            exchange.getRequestBody().readAllBytes();
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, 2);
+            exchange.getResponseBody().write(new byte[] {123, 125});
+          }
+        });
+    server.start();
+    try {
+      var copy = isolatedWorker();
+      copy.risk = "http://127.0.0.1:" + server.getAddress().getPort();
+      copy.poll();
+      assertEquals(1, db.queryForObject("select attempts from events", Integer.class));
+      assertEquals("READY", db.queryForObject("select state from events", String.class));
+      assertEquals(0, db.queryForObject("select count(*) from evaluations", Integer.class));
+      assertEquals(0, db.queryForObject("select count(*) from decisions", Integer.class));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void cacheRejectsReversedThresholdsAndRepairsFromDatabase() throws Exception {
+    var cache = mock(org.springframework.data.redis.core.StringRedisTemplate.class);
+    @SuppressWarnings("unchecked")
+    org.springframework.data.redis.core.ValueOperations<String, String> values =
+        mock(org.springframework.data.redis.core.ValueOperations.class);
+    when(cache.opsForValue()).thenReturn(values);
+    String bad =
+        json.writeValueAsString(Map.of("minimum", 1, "ceiling", 2, "reviewAt", 60, "rejectAt", 40));
+    when(values.get("credit:policy:1")).thenReturn(bad);
+    var isolated = new Worker(db, tx, worker.http, worker.rules, cache, json, worker.validator);
+    var policy = isolated.policy(1);
+    assertEquals(35, policy.reviewAt().intValueExact());
+    verify(values)
+        .set("credit:policy:1", json.writeValueAsString(policy), java.time.Duration.ofMinutes(10));
+    when(values.get("credit:policy:1")).thenReturn(json.writeValueAsString(policy));
+    assertEquals(policy, isolated.policy(1));
+    verify(values, times(2)).get("credit:policy:1");
   }
 }

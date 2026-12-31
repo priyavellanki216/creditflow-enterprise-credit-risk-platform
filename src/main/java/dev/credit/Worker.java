@@ -22,6 +22,7 @@ class Worker {
   final Rules rules;
   final StringRedisTemplate redis;
   final ObjectMapper json;
+  final jakarta.validation.Validator validator;
 
   @Value("${RISK_URL:}")
   String risk;
@@ -40,7 +41,9 @@ class Worker {
       RestClient http,
       Rules rules,
       StringRedisTemplate redis,
-      ObjectMapper json) {
+      ObjectMapper json,
+      jakarta.validation.Validator validator) {
+    this.validator = validator;
     this.db = db;
     this.tx = tx;
     this.http = http;
@@ -89,7 +92,13 @@ class Worker {
     String key = "credit:policy:" + version;
     try {
       String value = redis.opsForValue().get(key);
-      if (value != null) return json.readValue(value, Policy.class);
+      if (value != null) {
+        var cached = json.readValue(value, Policy.class);
+        if (cached != null
+            && validator.validate(cached).isEmpty()
+            && cached.reviewAt().compareTo(cached.rejectAt()) < 0) return cached;
+        log.warn("Ignoring invalid cached policy version {}", version);
+      }
     } catch (Exception ex) {
       log.warn("Policy cache unavailable");
     }
@@ -109,6 +118,25 @@ class Worker {
       log.warn("Cache write failed");
     }
     return policy;
+  }
+
+  // A successful HTTP status does not guarantee a usable risk response.
+  // Reject it before any inserts so the normal retry budget applies.
+  static void validateResult(Result result) {
+    String expected =
+        switch (Objects.requireNonNull(result.outcome())) {
+          case "APPROVED" -> "LOW";
+          case "MANUAL_REVIEW" -> "MEDIUM";
+          case "REJECTED" -> "HIGH";
+          default -> throw new IllegalArgumentException("Unexpected decision");
+        };
+    if (!expected.equals(result.risk())
+        || result.dti() == null
+        || result.dti().signum() < 0
+        || result.reasons() == null
+        || !result.reasons().matches("[A-Z_]+(,[A-Z_]+)*")) {
+      throw new IllegalArgumentException("Incomplete decision");
+    }
   }
 
   boolean take(UUID message) {
@@ -147,6 +175,7 @@ class Worker {
                       .body(input)
                       .retrieve()
                       .body(Result.class));
+      validateResult(result);
     } catch (RuntimeException ex) {
       log.warn("Evaluation {} failed {}", id, ex.getClass().getSimpleName());
       int attempts = (Integer) e.get("attempts") + 1;

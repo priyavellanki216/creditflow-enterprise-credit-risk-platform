@@ -1,0 +1,54 @@
+@if (!token) {
+<main class="login"><form #f="ngForm" (ngSubmit)="login(false)">
+<h1><b>◩</b> CreditFlow</h1><p>Sign in to the synthetic lending sandbox.</p>
+<label>Username<input name="name" [(ngModel)]="username" pattern="[a-z0-9_.-]{3,40}" required></label>
+<label>Password<input name="password" type="password" [(ngModel)]="password" required minlength="12" maxlength="64"></label>
+<p>Use 3–40 lowercase letters, digits, dots, underscores or hyphens for your name and 12–64 printable ASCII characters for your password.</p>
+<button [disabled]="busy||f.invalid">Sign in</button>
+<button class="light" type="button" [disabled]="busy||f.invalid" (click)="login(true)">Register officer</button>
+</form></main>
+} @else {
+<header><strong><b>◩</b> CreditFlow</strong><span>{{username}} · {{role.replace('_',' ')}}</span><button (click)="logout()">Sign out</button></header>
+<nav>@for (item of pages;track item){<button [class.active]="page===item" (click)="go(item)">{{item}}</button>}</nav>
+<main [class.busy]="busy">
+<div class="bar"><div><small>LENDING OPERATIONS &nbsp; / &nbsp; SYNTHETIC DATA</small><h1>{{page}}</h1></div>
+@if(role!=='REVIEWER' && !page.endsWith('application')){<button (click)="form()">＋ New application</button>}</div>
+@if(page.endsWith('application')){
+<form #f="ngForm" (ngSubmit)="submit()"><p>Use synthetic amounts in USD. Exclude debt payments from other obligations.</p>
+<div class="grid">@for(field of fields;track field;let i=$index){
+<label>{{labels[i]}}<input required type="number" [min]="i===1||i===2?0:i===4?1:0.01" [max]="i===4?360:9999999999" [step]="i===4?1:0.01" [name]="field" [(ngModel)]="profile[field]"></label>}
+<label>Employment<select name="employment" [(ngModel)]="profile.employment"><option>SALARIED</option><option>SELF_EMPLOYED</option><option>UNEMPLOYED</option></select></label></div>
+<button [disabled]="busy||f.invalid">Submit for evaluation</button></form>
+} @else if(page==='Policy'){
+@if(role==='ADMIN'){
+<form #p="ngForm" (ngSubmit)="save()"><div class="grid">
+@for (k of ['minimum','ceiling','reviewAt','rejectAt']; track k;let i=$index){
+<label>{{['Minimum income','Maximum principal','Review DTI %','Reject DTI %'][i]}}<input type="number" required min="0.01" step="0.01" [name]="k" [(ngModel)]="policy[k]"></label>}</div>
+<button [disabled]="busy||p.invalid||policy.reviewAt>=policy.rejectAt||policy.rejectAt>100">Publish version</button></form>}
+<section><h3>Policy history</h3>@for(v of versions;track v.version){<p>v{{v.version}} · Minimum income {{v.minimum|currency}} · Principal limit {{v.ceiling|currency}} · Review at {{v.review_at}}% · Reject at {{v.reject_at}}%</p>}</section>
+} @else if(page==='Application details'){
+<section><div class="bar"><strong>{{loan.id}}</strong><mark [class]="loan.status">{{loan.status}}</mark></div>
+<p>Revision {{loan.revision}} · Policy v{{loan.processing.policy}} · {{loan.processing.state}} · {{loan.processing.attempts}} failed attempts</p>
+<div class="grid">@for(k of fields;track k;let i=$index){<p>{{labels[i]}}<br><strong>{{loan.profile[k]}}</strong></p>}<p>Employment<br><strong>{{loan.profile.employment}}</strong></p></div>
+<button class="light" (click)="open(loan.id)">Refresh</button>
+@if(role!=='REVIEWER'&&['REJECTED','MANUAL_REVIEW'].includes(loan.status)){<button (click)="form(true)">Revise</button>}
+@if(role==='ADMIN'&&loan.status==='FAILED'){<button (click)="review('retry')">Retry</button>}
+@if(role!=='LOAN_OFFICER'&&loan.status==='MANUAL_REVIEW'){
+<label>Review reason<select [(ngModel)]="reason"><option>VERIFIED</option><option>UNVERIFIED</option><option>EXCEPTION</option></select></label>
+<button (click)="review('APPROVED')">Approve</button><button class="light" (click)="review('REJECTED')">Reject</button>}
+</section>
+<section><h3>Risk results & decision history</h3>
+@for(d of loan.decisions;track d.id){<article><mark [class]="d.outcome">{{d.outcome}}</mark> {{d.kind}} · {{d.risk}} risk · DTI {{d.dti}}% · Policy v{{d.policy}} · Revision {{d.revision}}
+<p>{{d.reason}} · {{d.evaluated|date:'medium'}} · {{d.id}}</p></article>}@empty{<p>Awaiting evaluation. Refresh for results.</p>}</section>
+<section><h3>Activity</h3>@for(h of loan.history;track $index){<p>{{h.recorded|date:'medium'}} · {{h.action}}</p>}</section>
+} @else {
+@if(page==='Overview'){<p>Latest {{rows.length}} applications</p><div class="cards">@for(s of states;track s){<section><mark [class]="s">{{s.replace('_',' ')}}</mark><h1>{{count(s)}}</h1></section>}</div>}
+<section><div class="bar"><h3>{{page==='Overview'?'Recent applications':'Application queue'}}</h3>
+@if(page==='Applications'){<select aria-label="Filter status" [(ngModel)]="filter" (change)="go(page)"><option value="">All statuses</option>@for(s of states;track s){<option>{{s}}</option>}</select>}
+<button class="light" (click)="go(page,offset)">Refresh</button></div>
+<div class="table-responsive"><table class="table"><thead><tr><th>Application</th><th>Submitted</th><th>Revision</th><th>Status</th><th></th></tr></thead>
+<tbody>@for(r of rows;track r.id){<tr><td>CF-{{r.id.slice(0,8).toUpperCase()}}</td><td>{{r.created|date:'medium'}}</td><td>{{r.revision}}</td><td><mark [class]="r.status">{{r.status.replace('_',' ')}}</mark></td><td><button class="link" (click)="open(r.id)">View →</button></td></tr>}@empty{<tr><td colspan="5">No applications in this view.</td></tr>}</tbody></table></div>
+@if(page!=='Overview'){<button [disabled]="!offset" (click)="go(page,offset-1)">Previous</button><button [disabled]="rows.length<50" (click)="go(page,offset+1)">Next</button>}
+</section>}
+</main>}
+@if(error||busy){<aside role="alert" (click)="error=''">{{busy?'Working…':error}}</aside>}

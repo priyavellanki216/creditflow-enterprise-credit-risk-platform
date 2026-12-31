@@ -1,0 +1,225 @@
+package dev.credit;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.*;
+import org.springframework.test.web.servlet.*;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.containers.PostgreSQLContainer;
+
+@SpringBootTest(
+    properties = {"mode=api", "spring.data.redis.port=1", "logging.level.dev.credit=WARN"})
+@AutoConfigureMockMvc
+class FlowTest {
+  static PostgreSQLContainer<?> pg;
+
+  @DynamicPropertySource
+  static void config(DynamicPropertyRegistry r) {
+    r.add("JWT_SECRET", () -> UUID.randomUUID().toString());
+    r.add("INTERNAL_KEY", () -> UUID.randomUUID().toString());
+    if (System.getenv("TEST_DB_URL") == null) {
+      pg = new PostgreSQLContainer<>("postgres:17.5");
+      pg.start();
+      r.add("spring.datasource.url", pg::getJdbcUrl);
+      r.add("spring.datasource.username", pg::getUsername);
+      r.add("spring.datasource.password", pg::getPassword);
+    } else r.add("spring.datasource.url", () -> System.getenv("TEST_DB_URL"));
+  }
+
+  @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate db;
+  @Autowired Worker worker;
+  @Autowired Loans api;
+  @Autowired ObjectMapper json;
+  @Autowired TransactionTemplate tx;
+  String token;
+  static final String body =
+      """
+{"income":5000,"liabilities":950,"obligations":100,"employment":"SALARIED","amount":24000,"months":24}
+""";
+
+  String login(String name, String role) throws Exception {
+    String input =
+        json.writeValueAsString(Map.of("username", name, "password", UUID.randomUUID().toString()));
+    mvc.perform(post("/auth/register").contentType("application/json").content(input))
+        .andExpect(status().isOk());
+    db.update("update users set role=? where username=?", role, name);
+    return "Bearer "
+        + json.readTree(
+                mvc.perform(post("/auth/login").contentType("application/json").content(input))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .get("token")
+            .asText();
+  }
+
+  @BeforeEach
+  void reset() throws Exception {
+    if (!db.queryForObject("select current_database()", String.class).equals("tests") && pg == null)
+      throw new IllegalStateException("Use disposable database tests");
+    db.execute("truncate users,loans cascade");
+    db.execute("delete from policies where version>1");
+    worker.risk = "";
+    org.springframework.test.util.AopTestUtils.<Loans>getUltimateTargetObject(api).profileUrl = "";
+    token = login("officer", "LOAN_OFFICER");
+  }
+
+  ResultActions send(String input) throws Exception {
+    return mvc.perform(
+        post("/api/loans")
+            .header("Authorization", token)
+            .header("Idempotency-Key", "abcdefgh")
+            .contentType("application/json")
+            .content(input));
+  }
+
+  String create() throws Exception {
+    return json.readTree(
+            send(body).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+        .get("id")
+        .asText();
+  }
+
+  boolean process() {
+    return tx.execute(s -> worker.take(null));
+  }
+
+  @Test
+  void lifecycle() throws Exception {
+    String id = create();
+    assertEquals(id, create());
+    send(body.replace("950", "951")).andExpect(status().isConflict());
+    assertTrue(process());
+    assertFalse(process());
+    mvc.perform(get("/api/loans/" + id).header("Authorization", token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.decisions[0].outcome").value("MANUAL_REVIEW"))
+        .andExpect(jsonPath("$.processing.state").value("DONE"));
+    String path = "/api/" + id + "/review?revision=1";
+    String input = "{\"outcome\":\"APPROVED\",\"reason\":\"VERIFIED\"}";
+    mvc.perform(
+            post(path)
+                .header("Authorization", token)
+                .contentType("application/json")
+                .content(input))
+        .andExpect(status().isForbidden());
+    String reviewer = login("reviewer", "REVIEWER");
+    for (int code : new int[] {200, 409})
+      mvc.perform(
+              post(path)
+                  .header("Authorization", reviewer)
+                  .contentType("application/json")
+                  .content(input))
+          .andExpect(status().is(code));
+    assertEquals(2, db.queryForObject("select count(*) from decisions", Integer.class));
+    assertEquals("APPROVED", db.queryForObject("select status from loans", String.class));
+  }
+
+  @Test
+  void validation() throws Exception {
+    for (String input :
+        List.of(
+            "{}",
+            body.replace("5000", "0"),
+            body.replace("950", "-1"),
+            body.replace("SALARIED", "UNKNOWN"),
+            body.replace("24000", "1.123"))) send(input).andExpect(status().isBadRequest());
+    assertEquals(0, db.queryForObject("select count(*) from events", Integer.class));
+  }
+
+  @Test
+  void protection() throws Exception {
+    mvc.perform(get("/api/loans")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/loans").header("Authorization", "Bearer invalid"))
+        .andExpect(status().isUnauthorized());
+    String id = create();
+    String other = login("other", "LOAN_OFFICER");
+    mvc.perform(get("/api/loans/" + id).header("Authorization", other))
+        .andExpect(status().isNotFound());
+    mvc.perform(post("/api/policies").header("Authorization", token))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void rollback() throws Exception {
+    org.springframework.test.util.AopTestUtils.<Loans>getUltimateTargetObject(api).profileUrl =
+        "http://127.0.0.1:1";
+    send(body).andExpect(status().isServiceUnavailable());
+    assertEquals(0, db.queryForObject("select count(*) from loans", Integer.class));
+  }
+
+  @Test
+  void failures() throws Exception {
+    String id = create();
+    worker.risk = "http://127.0.0.1:1";
+    for (int i = 1; i <= 3; i++) {
+      db.update("update events set due=now()");
+      assertTrue(process());
+      assertEquals(i, db.queryForObject("select attempts from events", Integer.class));
+    }
+    assertFalse(process());
+    assertEquals("DEAD", db.queryForObject("select state from events", String.class));
+    String admin = login("manager", "ADMIN");
+    mvc.perform(post("/api/" + id + "/retry").header("Authorization", admin))
+        .andExpect(status().isOk());
+    worker.risk = "";
+    assertTrue(process());
+    assertEquals(1, db.queryForObject("select count(*) from decisions", Integer.class));
+  }
+
+  @Test
+  void reviseAndPinPolicy() throws Exception {
+    String id = create();
+    String admin = login("admin", "ADMIN");
+    String updated = "{\"minimum\":6000,\"ceiling\":100000,\"reviewAt\":35,\"rejectAt\":50}";
+    mvc.perform(
+            post("/api/policies")
+                .header("Authorization", admin)
+                .contentType("application/json")
+                .content(updated))
+        .andExpect(status().isOk());
+    mvc.perform(get("/api/policies").header("Authorization", admin))
+        .andExpect(jsonPath("$[0].minimum").value(6000));
+    assertTrue(process());
+    mvc.perform(get("/api/loans?status=MANUAL_REVIEW").header("Authorization", token))
+        .andExpect(jsonPath("$[0].id").value(id));
+    for (int code : new int[] {200, 409})
+      mvc.perform(
+              put("/api/loans/" + id + "?revision=1")
+                  .header("Authorization", token)
+                  .contentType("application/json")
+                  .content(body))
+          .andExpect(status().is(code));
+    assertTrue(process());
+    mvc.perform(get("/api/loans/" + id).header("Authorization", token))
+        .andExpect(jsonPath("$.status").value("REJECTED"))
+        .andExpect(jsonPath("$.decisions.length()").value(2));
+  }
+
+  @Test
+  void sqsDuplicateDelivery() throws Exception {
+    create();
+    worker.sqs = org.mockito.Mockito.mock(software.amazon.awssdk.services.sqs.SqsClient.class);
+    worker.url = "https://example.invalid/queue";
+    try {
+      assertTrue(tx.execute(s -> worker.publish()).booleanValue());
+      UUID id = db.queryForObject("select id from events", UUID.class);
+      assertTrue(tx.execute(s -> worker.take(id)).booleanValue());
+      assertFalse(tx.execute(s -> worker.take(id)).booleanValue());
+    } finally {
+      worker.url = "";
+      worker.sqs = null;
+    }
+  }
+}

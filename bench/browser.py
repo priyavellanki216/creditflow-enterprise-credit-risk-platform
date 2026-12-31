@@ -1,6 +1,6 @@
 """Optional Playwright check. Run against disposable Compose data on policy v1."""
 from pathlib import Path
-import secrets, os, subprocess
+import secrets, os, subprocess, time
 from playwright.sync_api import sync_playwright
 
 out = Path(os.environ.get("SCREENSHOT_DIR", Path(__file__).parent / "local"))
@@ -49,7 +49,10 @@ with sync_playwright() as driver:
         page.get_by_text("Register officer", exact=True).wait_for()
         cli = (["docker", "compose", "exec", "-T", "postgres", "psql", "-U", "credit"]
                if fixture == "compose" else ["psql", "-h", "127.0.0.1"])
+        # The shared gateway allows 10 auth requests/minute with a burst of 5.
+        # Smoke and registration can consume all six initial requests.
         for role in ("REVIEWER", "ADMIN"):
+            time.sleep(6.2)
             statement = f"update users set role='{role}' where username='{name}' returning username"
             actual = subprocess.check_output(
                 cli + ["-XAtq", "-v", "ON_ERROR_STOP=1", "-d", "credit", "-c", statement],

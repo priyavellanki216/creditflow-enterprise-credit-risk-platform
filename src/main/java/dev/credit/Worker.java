@@ -61,8 +61,14 @@ class Worker {
     for (var m :
         sqs.receiveMessage(b -> b.queueUrl(url).maxNumberOfMessages(10).waitTimeSeconds(1))
             .messages()) {
-      tx.executeWithoutResult(s -> take(UUID.fromString(m.body())));
-      sqs.deleteMessage(b -> b.queueUrl(url).receiptHandle(m.receiptHandle()));
+      // Never acknowledge a failed transaction. Keep processing the rest of this batch.
+      try {
+        UUID id = UUID.fromString(m.body());
+        tx.executeWithoutResult(s -> take(id));
+        sqs.deleteMessage(b -> b.queueUrl(url).receiptHandle(m.receiptHandle()));
+      } catch (RuntimeException failure) {
+        log.warn("Delivery {} deferred: {}", m.messageId(), failure.getClass().getSimpleName());
+      }
     }
   }
 

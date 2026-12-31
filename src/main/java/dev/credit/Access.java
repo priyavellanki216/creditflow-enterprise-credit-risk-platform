@@ -18,6 +18,7 @@ import org.springframework.http.*;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.*;
@@ -66,8 +67,25 @@ class Access {
   }
 
   @Bean
-  JwtDecoder decoder(SecretKeySpec key) {
-    return NimbusJwtDecoder.withSecretKey(key).build();
+  JwtDecoder decoder(SecretKeySpec key, Accounts accounts) {
+    var decoder = NimbusJwtDecoder.withSecretKey(key).build();
+    OAuth2TokenValidator<Jwt> activeRole =
+        jwt -> {
+          String subject = jwt.getSubject();
+          if (subject != null && jwt.getExpiresAt() != null) {
+            try {
+              var account = accounts.findById(UUID.fromString(subject));
+              if (account.isPresent() && account.get().role.equals(jwt.getClaimAsString("role")))
+                return OAuth2TokenValidatorResult.success();
+            } catch (IllegalArgumentException malformed) {
+              /* reject invalid subjects */
+            }
+          }
+          return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
+        };
+    decoder.setJwtValidator(
+        new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(), activeRole));
+    return decoder;
   }
 
   @Bean

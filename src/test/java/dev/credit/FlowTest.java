@@ -222,4 +222,78 @@ class FlowTest {
       worker.sqs = null;
     }
   }
+
+  @Test
+  void revokedRoleAndRemovedAccountInvalidateTokens() throws Exception {
+    String user = login("manager", "ADMIN");
+    db.update("update users set role='LOAN_OFFICER' where username='manager'");
+    mvc.perform(get("/api/loans").header("Authorization", user))
+        .andExpect(status().isUnauthorized());
+    db.update("delete from users where username='officer'");
+    mvc.perform(get("/api/loans").header("Authorization", token))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void simultaneousRequestsShareOneRevisionAndOneReview() throws Exception {
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+      var barrier = new java.util.concurrent.CyclicBarrier(4);
+      java.util.concurrent.Callable<String> submit =
+          () -> {
+            barrier.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return create();
+          };
+      var ids = new HashSet<String>();
+      for (var result : pool.invokeAll(Collections.nCopies(4, submit))) ids.add(result.get());
+      assertEquals(1, ids.size());
+      assertTrue(process());
+      assertFalse(process());
+      String reviewer = login("checker", "REVIEWER");
+      var pair = new java.util.concurrent.CyclicBarrier(2);
+      java.util.concurrent.Callable<Integer> review =
+          () -> {
+            pair.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return mvc.perform(
+                    post("/api/" + ids.iterator().next() + "/review?revision=1")
+                        .header("Authorization", reviewer)
+                        .contentType("application/json")
+                        .content(
+                            json.writeValueAsString(
+                                Map.of("reason", "VERIFIED", "outcome", "APPROVED"))))
+                .andReturn()
+                .getResponse()
+                .getStatus();
+          };
+      var statuses = new ArrayList<Integer>();
+      for (var result : pool.invokeAll(List.of(review, review))) statuses.add(result.get());
+      Collections.sort(statuses);
+      assertEquals(List.of(200, 409), statuses);
+      assertEquals(1, db.queryForObject("select count(*) from events", Integer.class));
+      assertEquals(
+          1,
+          db.queryForObject("select count(*) from decisions where kind='MANUAL'", Integer.class));
+    }
+  }
+
+  @Test
+  void invalidPolicyAndInvalidKeyLeaveNoWrites() throws Exception {
+    mvc.perform(
+            post("/api/loans")
+                .header("Authorization", token)
+                .header("Idempotency-Key", "short")
+                .contentType("application/json")
+                .content(body))
+        .andExpect(status().isBadRequest());
+    String admin = login("manager", "ADMIN");
+    mvc.perform(
+            post("/api/policies")
+                .header("Authorization", admin)
+                .contentType("application/json")
+                .content(
+                    json.writeValueAsString(
+                        Map.of("minimum", 1, "ceiling", 9999, "reviewAt", 50, "rejectAt", 50))))
+        .andExpect(status().isBadRequest());
+    assertEquals(1, db.queryForObject("select count(*) from policies", Integer.class));
+    assertEquals(0, db.queryForObject("select count(*) from loans", Integer.class));
+  }
 }

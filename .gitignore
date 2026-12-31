@@ -20,3 +20,4 @@ global-bundle.pem
 *.key
 *.pfx
 bench/local/
+.venv/

@@ -1,6 +1,6 @@
 """Optional Playwright check. Run against disposable Compose data on policy v1."""
 from pathlib import Path
-import secrets, os
+import secrets, os, subprocess
 from playwright.sync_api import sync_playwright
 
 out = Path(os.environ.get("SCREENSHOT_DIR", Path(__file__).parent / "local"))
@@ -31,4 +31,51 @@ with sync_playwright() as driver:
     click("Overview")
     page.get_by_text("View →").first.wait_for()
     page.screenshot(path=str(out / "overview.png"), full_page=True)
+    # Optional elevated fixture for an isolated test stack only.
+    # Promote a fresh second account, never an existing operator.
+    fixture = os.environ.get("CREDITFLOW_TEST_FIXTURE")
+    if fixture in ("compose", "local"):
+        click("Sign out")
+        name = "fixture_" + secrets.token_hex(8)
+        password = secrets.token_hex(18)
+        def enter():
+            page.locator("input").first.fill(name)
+            page.locator("input").last.fill(password)
+
+        enter()
+        click("Register officer")
+        page.get_by_text("Overview", exact=True).first.wait_for()
+        click("Sign out")
+        page.get_by_text("Register officer", exact=True).wait_for()
+        cli = (["docker", "compose", "exec", "-T", "postgres", "psql", "-U", "credit"]
+               if fixture == "compose" else ["psql", "-h", "127.0.0.1"])
+        for role in ("REVIEWER", "ADMIN"):
+            statement = f"update users set role='{role}' where username='{name}' returning username"
+            actual = subprocess.check_output(
+                cli + ["-XAtq", "-v", "ON_ERROR_STOP=1", "-d", "credit", "-c", statement],
+                text=True).strip()
+            assert actual == name
+            enter()
+            click("Sign in")
+            page.get_by_text("Overview", exact=True).first.wait_for()
+            if role == "REVIEWER":
+                click("Manual review")
+                page.get_by_role("heading", name="Manual review", exact=True).wait_for()
+                click("View →")
+                click("Approve")
+                page.locator("article").first.get_by_text("APPROVED", exact=True).wait_for()
+                assert page.locator("article").count() == 2
+                assert "MANUAL_REVIEW" in page.locator("article").last.inner_text()
+                page.screenshot(path=str(out / "review.png"), full_page=True)
+                print("Manual approval preserved the original decision", flush=True)
+                click("Sign out")
+                page.get_by_text("Register officer", exact=True).wait_for()
+            else:
+                click("Policy")
+                page.locator("input").first.fill("2100")
+                click("Publish version")
+                page.locator("section p").filter(has_text="v2").first.wait_for()
+                assert "2,100" in page.locator("section p").first.inner_text()
+                page.screenshot(path=str(out / "policy.png"), full_page=True)
+                print("Admin published policy v2", flush=True)
     browser.close()

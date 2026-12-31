@@ -21,3 +21,5 @@ global-bundle.pem
 *.pfx
 bench/local/
 .venv/
+
+.attach_pid*

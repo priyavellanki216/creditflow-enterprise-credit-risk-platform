@@ -2,7 +2,9 @@
   "name": "creditflow",
   "private": true,
   "scripts": {
-    "build": "ng build"
+    "build": "ng build",
+    "test": "tsc src/workflow.ts --target ES2022 --module commonjs --strict --skipLibCheck --outDir .checks && node --test workflow.test.cjs",
+    "start": "ng serve --proxy-config proxy.json"
   },
   "dependencies": {
     "@angular/common": "20.3.0",

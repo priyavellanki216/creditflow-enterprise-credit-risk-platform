@@ -13,16 +13,27 @@
             "index": "src/index.html",
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.json",
-            "polyfills": ["zone.js"],
+            "polyfills": [
+              "zone.js"
+            ],
             "styles": [
               "node_modules/bootstrap/dist/css/bootstrap.min.css",
               "src/style.css"
             ],
             "optimization": {
               "scripts": true,
-              "styles": { "minify": true, "inlineCritical": false },
+              "styles": {
+                "minify": true,
+                "inlineCritical": false
+              },
               "fonts": false
             }
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "credit:build"
           }
         }
       }

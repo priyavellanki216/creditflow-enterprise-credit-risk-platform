@@ -1,3 +1,4 @@
+import { requestHeaders, shouldRefresh, queueFilter } from "./workflow";
 import { Component, ChangeDetectorRef } from "@angular/core";
 import { bootstrapApplication } from "@angular/platform-browser";
 import { CommonModule } from "@angular/common";
@@ -39,18 +40,22 @@ class Desk {
   versions: any[] = [];
   reason = "VERIFIED";
   async request(path: string, body?: unknown, method = body ? "POST" : "GET") {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-    if (this.token) headers["Authorization"] = "Bearer " + this.token;
-    if (this.key) headers["Idempotency-Key"] = this.key;
+    const headers = requestHeaders(path, method, this.token, this.key);
     const response = await fetch(path, {
       headers,
       method,
       body: body ? JSON.stringify(body) : undefined,
     });
     if (!response.ok) {
-      if (response.status === 401) this.token = "";
+      if (response.status === 401) {
+        this.token = "";
+        this.rows = [];
+        this.loan = null;
+        this.profile = {};
+        this.role = "";
+        this.page = "Overview";
+        this.key = "";
+      }
       throw Error(
         (
           {
@@ -107,8 +112,7 @@ class Desk {
         rejectAt: p.reject_at,
       };
     } else {
-      if (name !== "Applications" || this.page !== name)
-        this.filter = name === "Manual review" ? "MANUAL_REVIEW" : "";
+      this.filter = queueFilter(name, this.page, this.filter);
       this.rows = await this.request(
         "/api/loans?status=" + this.filter + "&page=" + n,
       );
@@ -120,6 +124,7 @@ class Desk {
     return this.rows.filter((r) => r.status === s).length;
   }
   form(edit = false) {
+    if (this.busy) return;
     this.error = "";
     this.edit = edit;
     this.key = crypto.randomUUID();
@@ -140,9 +145,17 @@ class Desk {
       await this.detail(id);
     });
   }
-  async detail(id: string) {
+  private refreshTimer?: number;
+  async detail(id: string, attempts = 0) {
+    window.clearTimeout(this.refreshTimer);
     this.loan = await this.request("/api/loans/" + id);
     this.page = "Application details";
+    const active = () =>
+      shouldRefresh(this.page, this.loan?.id, id, this.loan?.status, attempts);
+    if (active())
+      this.refreshTimer = window.setTimeout(() => {
+        if (active()) this.run(() => this.detail(id, attempts + 1));
+      }, 1500);
   }
   open(id: string) {
     this.run(() => this.detail(id));

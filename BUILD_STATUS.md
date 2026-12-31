@@ -1,6 +1,6 @@
 # CreditFlow engineering report
 
-**Local verification passed.** No AWS deployment was attempted.
+**Published on GitHub. Local verification passed.** No AWS deployment was attempted.
 
 ## Release and publication
 
@@ -18,7 +18,11 @@ GitHub confirmed [priyavellanki216/creditflow-enterprise-credit-risk-platform](h
 - The latest worker validates cached policy structure and ordering, reloads invalid entries from PostgreSQL and rejects incomplete risk responses before persistence. New tests exercise this recovery and confirm that a malformed SQS message does not block acknowledgment of a valid message in the same batch.
 - Added a repeatable browser check for a manual approval and policy publication. Added an isolated Windows verification script and a benchmark reconciliation utility.
 
-## Latest local verification
+## Published verification
+
+The public main branch was cloned into a clean directory and the GitHub API, remote ref and local commit were compared. At 254a652 the [hosted run](https://github.com/priyavellanki216/creditflow-enterprise-credit-risk-platform/actions/runs/52979838648) passed Maven with Testcontainers, Angular tests and production build, Terraform validation, Docker Compose startup and the API smoke check. The browser installation then failed because Playwright 1.55 did not support the runner's Ubuntu 26.04 image. The workflow now selects Ubuntu 24.04 and checks Redis and the Flyway history directly. See [Actions](https://github.com/priyavellanki216/creditflow-enterprise-credit-risk-platform/actions) for the current run. The local sandbox restrictions below apply to this development workspace.
+
+## Local verification
 
 | Check | Result |
 |---|---|
@@ -49,4 +53,4 @@ Cloud workspace only. Existing tools verified included JDK 21.0.13.1, Maven 3.9.
 
 Workspace-local binaries added and version checked included Docker client and engine 26.1.5, Compose 2.26.1, AWS CLI 2.44.11 and PowerShell 7.4.19. Docker has no accessible host socket, and starting dockerd requires privileges unavailable here. No rootless user ID mapping helper was present. Terraform's pinned AWS provider 5.98.0 initialized from cache but could not bind its local IPC socket. Both require a compatible host.
 
-Recheck the full Docker stack, Testcontainers, Terraform validation and CI before declaring completion. Test the actual AWS queue batch and redrive paths, S3 export, network controls, dependency updates and sustained worker capacity separately. npm reported deprecation warnings for transitive tar and glob dependencies. This project allows open officer registration and uses shared service credentials for local development. It is a synthetic demonstration with illustrative policies only.
+Review the latest hosted checks before deploying. Test the actual AWS queue batch and redrive paths, S3 export, network controls, dependency updates and sustained worker capacity separately. npm reported deprecation warnings for transitive tar and glob dependencies. This project allows open officer registration and uses shared service credentials for local development. It is a synthetic demonstration with illustrative policies only.

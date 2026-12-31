@@ -1,0 +1,20 @@
+{
+  "n": 1000,
+  "threads": 12,
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "visible_cpus": 9,
+  "seconds": 5.276891368000179,
+  "accepted_per_second": 189.50551191258978,
+  "error_rate": 0.0,
+  "drain_inclusive_seconds": 16.927189547000125,
+  "states": "APPROVED|500\nMANUAL_REVIEW|250\nREJECTED|250",
+  "cache_hits": 999,
+  "cache_misses": 1,
+  "cache_hit_ratio": 0.999,
+  "lookup": "Index Scan using loans_pkey on loans  (cost=0.28..8.29 rows=1 width=140) (actual time=0.025..0.026 rows=1 loops=1)\n  Index Cond: (id = '77f353f1-c46c-4b41-bdf9-0ea8275a2710'::uuid)\n  Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=129\nPlanning Time: 0.554 ms\nExecution Time: 0.059 ms",
+  "ms": {
+    "50": 42.013,
+    "95": 171.9521,
+    "99": 469.1885
+  }
+}

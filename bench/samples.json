@@ -1,0 +1,34 @@
+[
+  {
+    "income": 8000,
+    "liabilities": 950,
+    "obligations": 100,
+    "amount": 24000,
+    "months": 24,
+    "employment": "SALARIED"
+  },
+  {
+    "income": 1800,
+    "liabilities": 950,
+    "obligations": 100,
+    "amount": 24000,
+    "months": 24,
+    "employment": "SALARIED"
+  },
+  {
+    "income": 5000,
+    "liabilities": 950,
+    "obligations": 100,
+    "amount": 24000,
+    "months": 24,
+    "employment": "SALARIED"
+  },
+  {
+    "income": 6400,
+    "liabilities": 950,
+    "obligations": 100,
+    "amount": 24000,
+    "months": 24,
+    "employment": "SALARIED"
+  }
+]

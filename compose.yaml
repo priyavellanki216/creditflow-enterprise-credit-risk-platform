@@ -1,0 +1,56 @@
+x-env: &env
+  DB_USER: credit
+  DB_PASSWORD: ${DB_PASSWORD:?required}
+  DB_URL: jdbc:postgresql://postgres:5432/credit
+  REDIS_HOST: redis
+  JWT_SECRET: ${JWT_SECRET:?required}
+  INTERNAL_KEY: ${INTERNAL_KEY:?required}
+x-service: &service
+  build: .
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+services:
+  postgres:
+    image: postgres:17.5
+    environment:
+      POSTGRES_USER: credit
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?required}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U credit"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7.4.3-alpine
+  profile:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: profile
+  risk:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: risk
+  api:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: api
+      PROFILE_URL: http://profile:8080
+  decision:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: decision
+      RISK_URL: http://risk:8080
+  gateway:
+    build: web
+    ports: ["127.0.0.1:8088:8088"]
+    depends_on: [api,decision,profile,risk]
+volumes:
+  data:

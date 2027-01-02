@@ -21,7 +21,12 @@ import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.*;
 
 @SpringBootTest(
-    properties = {"mode=api", "spring.data.redis.port=1", "logging.level.dev.credit=WARN"})
+    properties = {
+      "mode=api",
+      "credit.provider.url=",
+      "spring.data.redis.port=1",
+      "logging.level.dev.credit=WARN"
+    })
 @AutoConfigureMockMvc
 class FlowTest {
   static PostgreSQLContainer<?> pg;
@@ -470,5 +475,41 @@ class FlowTest {
         .andExpect(status().isBadGateway())
         .andExpect(jsonPath("$.code").value(code));
     assertEquals(0, db.queryForObject("select count(*) from loans", Integer.class));
+  }
+
+  @Test
+  void creditChecksAreRestrictedAndDoNotMutateLoans() throws Exception {
+    String id = create();
+    String request = "{\"applicationReference\":\"DEMO-0001\",\"requestedAmount\":24000}";
+    String endpoint = "/api/credit-checks";
+    mvc.perform(post(endpoint).contentType("application/json").content(request))
+        .andExpect(status().isUnauthorized());
+    mvc.perform(
+            post(endpoint)
+                .header("Authorization", login("checkreviewer", "REVIEWER"))
+                .contentType("application/json")
+                .content(request))
+        .andExpect(status().isForbidden());
+    for (String auth : List.of(token, login("checkadmin", "ADMIN"))) {
+      var response =
+          mvc.perform(
+                  post(endpoint)
+                      .header("Authorization", auth)
+                      .contentType("application/json")
+                      .content(request))
+              .andExpect(status().isServiceUnavailable())
+              .andExpect(jsonPath("$.code").value("PROVIDER_DISABLED"))
+              .andReturn()
+              .getResponse();
+      assertEquals(
+          response.getHeader("X-Correlation-Id"),
+          json.readTree(response.getContentAsString()).path("correlationId").asText());
+    }
+    assertEquals(
+        "QUEUED",
+        db.queryForObject(
+            "select status from loans where id=?", String.class, UUID.fromString(id)));
+    assertTrue(process());
+    assertEquals(1, db.queryForObject("select count(*) from decisions", Integer.class));
   }
 }

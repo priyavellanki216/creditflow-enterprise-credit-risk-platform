@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:c="urn:creditflow:provider:v1"
+           targetNamespace="urn:creditflow:provider:v1" elementFormDefault="qualified">
+  <xs:simpleType name="Reference">
+    <xs:restriction base="xs:string">
+      <xs:length value="9"/>
+      <xs:pattern value="DEMO-[0-9]{4}"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Amount">
+    <xs:restriction base="xs:decimal">
+      <xs:minInclusive value="0.01"/>
+      <xs:maxInclusive value="9999999999.99"/>
+      <xs:fractionDigits value="2"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="CheckCreditRequest">
+    <xs:complexType><xs:sequence>
+      <xs:element name="ApplicationReference" type="c:Reference"/>
+      <xs:element name="RequestedAmount" type="c:Amount"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="CheckCreditResponse">
+    <xs:complexType><xs:sequence>
+      <xs:element name="ApplicationReference" type="c:Reference"/>
+      <xs:element name="RequestedAmount" type="c:Amount"/>
+      <xs:element name="Signal">
+        <xs:simpleType><xs:restriction base="xs:string">
+          <xs:enumeration value="CLEAR"/>
+          <xs:enumeration value="REFER"/>
+        </xs:restriction></xs:simpleType>
+      </xs:element>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+</xs:schema>

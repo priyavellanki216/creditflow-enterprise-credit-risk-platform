@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:xs="http://www.w3.org/2001/XMLSchema"
+             xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:c="urn:creditflow:provider:v1"
+             targetNamespace="urn:creditflow:provider:v1" name="CreditProvider">
+  <types>
+    <xs:schema targetNamespace="urn:creditflow:provider:types">
+      <xs:import namespace="urn:creditflow:provider:v1" schemaLocation="creditSchema.xsd"/>
+    </xs:schema>
+  </types>
+  <message name="CheckCreditInput"><part name="parameters" element="c:CheckCreditRequest"/></message>
+  <message name="CheckCreditOutput"><part name="parameters" element="c:CheckCreditResponse"/></message>
+  <portType name="CreditPortType">
+    <operation name="CheckCredit">
+      <input message="c:CheckCreditInput"/>
+      <output message="c:CheckCreditOutput"/>
+    </operation>
+  </portType>
+  <binding name="CreditBinding" type="c:CreditPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="CheckCredit">
+      <soap:operation soapAction="urn:creditflow:provider:v1/CheckCredit"/>
+      <input><soap:body use="literal"/></input>
+      <output><soap:body use="literal"/></output>
+    </operation>
+  </binding>
+  <service name="CreditProvider">
+    <port name="CreditPort" binding="c:CreditBinding">
+      <soap:address location="http://127.0.0.1:9095/ws"/>
+    </port>
+  </service>
+</definitions>

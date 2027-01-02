@@ -8,6 +8,8 @@ CreditFlow is an independent portfolio simulation. Use synthetic data only. Ther
 
 [REST and SOAP profile import demo](docs/profile-import.md)
 
+[Spring-WS credit checks and WSDL](docs/soap-integration.md)
+
 ![Officer overview](docs/release/overview.png)
 
 ## Run locally

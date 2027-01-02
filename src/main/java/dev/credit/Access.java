@@ -142,7 +142,8 @@ class Access {
                     .hasAnyRole("ADMIN", "REVIEWER")
                     .requestMatchers("/api/import-issues", "/api/import-issues/**")
                     .hasRole("ADMIN")
-                    .requestMatchers(HttpMethod.POST, "/api/loans", "/api/imports/profile")
+                    .requestMatchers(
+                        HttpMethod.POST, "/api/loans", "/api/imports/profile", "/api/credit-checks")
                     .hasAnyRole("ADMIN", "LOAN_OFFICER")
                     .requestMatchers(HttpMethod.PUT, "/api/**")
                     .hasAnyRole("ADMIN", "LOAN_OFFICER")

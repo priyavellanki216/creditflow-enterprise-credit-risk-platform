@@ -4,6 +4,8 @@ permissions:
   contents: read
 jobs:
   build:
+    env:
+      COMPOSE_FILE: compose.yaml:compose.import.yaml
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +33,7 @@ jobs:
           curl --retry 45 --retry-delay 3 --retry-all-errors -fsS http://localhost:8088/actuator/health
           docker compose exec -T postgres pg_isready -U credit
           docker compose exec -T redis redis-cli ping | grep -q PONG
-          docker compose exec -T postgres psql -U credit -d credit -Atc "select success from flyway_schema_history where version='1'" | grep -qx t
+          docker compose exec -T postgres psql -U credit -d credit -Atc "select success from flyway_schema_history where version='2'" | grep -qx t
           python bench/smoke.py
       - name: Verify browser decisions, review history and policy publishing
         env:
@@ -40,5 +42,10 @@ jobs:
           python -m pip install playwright==1.55.0
           python -m playwright install --with-deps chromium
           python bench/browser.py
+      - name: Check synthetic REST and SOAP import and duplicate submission
+        run: |
+          # Allow the gateway to replenish two authentication requests after browser login.
+          sleep 13
+          python scripts/demo_import.py
       - if: always()
         run: test ! -f .env || docker compose down -v

@@ -1,0 +1,15 @@
+services:
+  demo-sources:
+    image: python:3.12-alpine
+    environment:
+      DEMO_BIND: 0.0.0.0
+    volumes:
+      - ./scripts/demo_sources.py:/demo.py:ro
+    command: ["python", "/demo.py"]
+  api:
+    depends_on:
+      demo-sources:
+        condition: service_started
+    environment:
+      INCOME_URL: http://demo-sources:9100/income
+      DEBT_URL: http://demo-sources:9100/debt

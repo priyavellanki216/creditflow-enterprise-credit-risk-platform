@@ -6,6 +6,8 @@ CreditFlow is an independent portfolio simulation. Use synthetic data only. Ther
 
 **Start here** · [Windows 10 and PowerShell](docs/windows.md) · [Engineering report](BUILD_STATUS.md) · [Latest benchmark data](bench/release)
 
+[REST and SOAP profile import demo](docs/profile-import.md)
+
 ![Officer overview](docs/release/overview.png)
 
 ## Run locally

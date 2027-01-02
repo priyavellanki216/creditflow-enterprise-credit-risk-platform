@@ -28,6 +28,9 @@ class FlowTest {
 
   @DynamicPropertySource
   static void config(DynamicPropertyRegistry r) {
+    String root = DemoSources.start();
+    r.add("INCOME_URL", () -> root + "/income");
+    r.add("DEBT_URL", () -> root + "/debt");
     r.add("JWT_SECRET", () -> UUID.randomUUID().toString());
     r.add("INTERNAL_KEY", () -> UUID.randomUUID().toString());
     if (System.getenv("TEST_DB_URL") == null) {
@@ -386,5 +389,86 @@ class FlowTest {
     when(values.get("credit:policy:1")).thenReturn(json.writeValueAsString(policy));
     assertEquals(policy, isolated.policy(1));
     verify(values, times(2)).get("credit:policy:1");
+  }
+
+  @AfterAll
+  static void stopDemo() {
+    DemoSources.server.stop(0);
+  }
+
+  ResultActions preview(String bearer, String ref) throws Exception {
+    return mvc.perform(
+        post("/api/imports/profile")
+            .header("Authorization", bearer)
+            .contentType("application/json")
+            .content(
+                json.writeValueAsBytes(Map.of("reference", ref, "amount", 24000, "months", 24))));
+  }
+
+  @Test
+  void previewThenSubmit() throws Exception {
+    var response =
+        preview(token, "DEMO-0001")
+            .andExpect(status().isOk())
+            .andExpect(content().json(body, true))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertEquals(0, db.queryForObject("select count(*) from loans", Integer.class));
+    send(response).andExpect(status().isOk());
+    send(response).andExpect(status().isOk());
+    assertEquals(1, db.queryForObject("select count(*) from loans", Integer.class));
+    assertTrue(process());
+    assertEquals("MANUAL_REVIEW", db.queryForObject("select status from loans", String.class));
+  }
+
+  @Test
+  void restrictImport() throws Exception {
+    preview(token, "../bad").andExpect(status().isBadRequest());
+    preview(login("reader", "REVIEWER"), "DEMO-0001").andExpect(status().isForbidden());
+    mvc.perform(get("/api/import-issues").header("Authorization", token))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void resolveByTrace() throws Exception {
+    var result =
+        preview(token, "DEMO-0009")
+            .andExpect(status().isBadGateway())
+            .andExpect(jsonPath("$.code").value("PROVIDER_FAULT"))
+            .andReturn()
+            .getResponse();
+    String trace = result.getHeader("X-Correlation-Id");
+    assertEquals(trace, json.readTree(result.getContentAsString()).get("correlationId").asText());
+    assertFalse(result.getContentAsString().contains("private"));
+    String admin = login("support", "ADMIN");
+    String path = "/api/import-issues/" + trace + "/resolve";
+    mvc.perform(get("/api/import-issues").header("Authorization", admin))
+        .andExpect(jsonPath("$[0].trace").value(trace));
+    mvc.perform(post(path).header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(post(path).header("Authorization", admin)).andExpect(status().isNoContent());
+    mvc.perform(post(path).header("Authorization", admin)).andExpect(status().isNotFound());
+    mvc.perform(get("/api/import-issues?resolved=true").header("Authorization", admin))
+        .andExpect(jsonPath("$[0].trace").value(trace));
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({
+    "0002,INVALID_INCOME",
+    "0003,INVALID_INCOME",
+    "0004,INVALID_PROFILE",
+    "0005,RESPONSE_LIMIT",
+    "0006,INVALID_INCOME",
+    "0007,INVALID_INCOME",
+    "0008,UPSTREAM_HTTP_503",
+    "0010,INVALID_DEBT",
+    "0011,INVALID_DEBT",
+    "0012,INVALID_DEBT"
+  })
+  void rejectBadImport(String suffix, String code) throws Exception {
+    preview(token, "DEMO-" + suffix)
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.code").value(code));
+    assertEquals(0, db.queryForObject("select count(*) from loans", Integer.class));
   }
 }

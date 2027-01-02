@@ -1,5 +1,7 @@
 # CreditFlow engineering report
 
+**Local integration update** · [REST and SOAP verification](docs/import-evidence/README.md). The publication status below applies to the earlier release.
+
 **Published on GitHub. Local verification passed.** No AWS deployment was attempted.
 
 ## Release and publication

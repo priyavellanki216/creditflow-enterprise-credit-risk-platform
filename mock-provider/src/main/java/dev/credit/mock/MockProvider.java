@@ -17,28 +17,39 @@ import org.springframework.xml.xsd.SimpleXsdSchema;
 @SpringBootApplication
 @EnableWs
 public class MockProvider extends WsConfigurerAdapter {
- public static void main(String[] args){ SpringApplication.run(MockProvider.class,args); }
+  public static void main(String[] args) {
+    SpringApplication.run(MockProvider.class, args);
+  }
 
- @Bean
- ServletRegistrationBean<MessageDispatcherServlet> soap(ApplicationContext context){
- var servlet=new MessageDispatcherServlet();
- servlet.setApplicationContext(context);
- servlet.setTransformWsdlLocations(true);
- return new ServletRegistrationBean<>(servlet,"/ws/*");
- }
+  @Bean
+  ServletRegistrationBean<MessageDispatcherServlet> soap(ApplicationContext context) {
+    var servlet = new MessageDispatcherServlet();
+    servlet.setApplicationContext(context);
+    servlet.setTransformWsdlLocations(true);
+    return new ServletRegistrationBean<>(servlet, "/ws/*");
+  }
 
- @Bean(name="credit")
- SimpleWsdl11Definition contract(){return new SimpleWsdl11Definition(new ClassPathResource("credit-provider/credit.wsdl"));}
+  @Bean(name = "credit")
+  SimpleWsdl11Definition contract() {
+    return new SimpleWsdl11Definition(new ClassPathResource("credit-provider/credit.wsdl"));
+  }
 
- @Bean(name="creditSchema")
- SimpleXsdSchema schema(){return new SimpleXsdSchema(new ClassPathResource("credit-provider/creditSchema.xsd"));}
+  @Bean(name = "creditSchema")
+  SimpleXsdSchema schema() {
+    return new SimpleXsdSchema(new ClassPathResource("credit-provider/creditSchema.xsd"));
+  }
 
- @Override public void addInterceptors(List<EndpointInterceptor> interceptors){
- var validation=new PayloadValidatingInterceptor();
- validation.setXsdSchema(schema());
- validation.setValidateRequest(true);
- validation.setValidateResponse(true);
- try {validation.afterPropertiesSet();}catch(Exception e){throw new IllegalStateException("Invalid credit schema",e);}
- interceptors.add(validation);
- }
+  @Override
+  public void addInterceptors(List<EndpointInterceptor> interceptors) {
+    var validation = new PayloadValidatingInterceptor();
+    validation.setXsdSchema(schema());
+    validation.setValidateRequest(true);
+    validation.setValidateResponse(true);
+    try {
+      validation.afterPropertiesSet();
+    } catch (Exception e) {
+      throw new IllegalStateException("Invalid credit schema", e);
+    }
+    interceptors.add(validation);
+  }
 }
